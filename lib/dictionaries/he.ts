@@ -119,7 +119,7 @@ const he = {
     form: {
       name: 'שם מלא *',
       namePlaceholder: 'השם שלכם',
-      phone: 'טלפון',
+      phone: 'טלפון להתקשרות מהירה בוואטסאפ',
       phonePlaceholder: '050-0000000',
       email: 'אימייל',
       message: 'במה נוכל לעזור?',
