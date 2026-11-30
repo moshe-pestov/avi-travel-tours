@@ -64,6 +64,23 @@ export function SpecialityEditor({ speciality }: { speciality: Speciality }) {
 
         {/* Fields */}
         <div className="flex flex-col gap-3">
+          <div className="flex max-w-56 flex-col gap-1.5">
+            <label htmlFor={`position-${speciality.id}`} className="text-sm font-medium text-foreground">
+              מיקום באתר
+            </label>
+            <input
+              id={`position-${speciality.id}`}
+              name="position"
+              type="number"
+              min="0"
+              max="999999"
+              step="1"
+              defaultValue={speciality.sort_order}
+              className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/40"
+            />
+            <p className="text-xs leading-relaxed text-muted-foreground">מספר נמוך מופיע קודם.</p>
+          </div>
+
           <LangTabs>
             {(locale) => {
               const isHe = locale === 'he'

@@ -76,13 +76,17 @@ export async function saveSpecialityAction(_prev: SaveState, formData: FormData)
   const description_ru = String(formData.get('description_ru') || '').trim()
   const body = String(formData.get('body') || '').trim()
   const body_ru = String(formData.get('body_ru') || '').trim()
+  const positionValue = Number(formData.get('position') ?? 0)
+  const sort_order = Number.isFinite(positionValue)
+    ? Math.max(0, Math.min(999999, Math.trunc(positionValue)))
+    : 0
 
   if (!title) return { status: 'error', message: 'יש להזין כותרת.' }
 
   try {
     const image_url = await fileToDataUrl(formData.get('image') as File | null)
     const gallery = await collectGallery(formData)
-    await updateSpeciality(id, { title, title_ru, description, description_ru, body, body_ru, image_url, gallery })
+    await updateSpeciality(id, { title, title_ru, description, description_ru, body, body_ru, image_url, gallery, sort_order })
     revalidatePath('/[lang]', 'layout')
     revalidatePath('/admin')
     return { status: 'success', message: 'נשמר בהצלחה.' }
@@ -102,12 +106,16 @@ export async function createSpecialityAction(_prev: SaveState, formData: FormDat
   const description_ru = String(formData.get('description_ru') || '').trim()
   const body = String(formData.get('body') || '').trim()
   const body_ru = String(formData.get('body_ru') || '').trim()
+  const positionValue = Number(formData.get('position') ?? 99)
+  const sort_order = Number.isFinite(positionValue)
+    ? Math.max(0, Math.min(999999, Math.trunc(positionValue)))
+    : 99
   if (!title) return { status: 'error', message: 'יש להזין כותרת.' }
 
   try {
     const image_url = (await fileToDataUrl(formData.get('image') as File | null)) || '/placeholder.svg'
     const gallery = await collectGallery(formData)
-    await createSpeciality({ title, title_ru, description, description_ru, body, body_ru, image_url, gallery })
+    await createSpeciality({ title, title_ru, description, description_ru, body, body_ru, image_url, gallery, sort_order })
     revalidatePath('/[lang]', 'layout')
     revalidatePath('/admin')
     return { status: 'success', message: 'נוסף בהצלחה.' }

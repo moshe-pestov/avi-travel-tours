@@ -450,6 +450,7 @@ export async function updateSpeciality(
     body_ru: string
     image_url?: string
     gallery: string[]
+    sort_order: number
   },
 ): Promise<void> {
   const ready = await ensureSchema()
@@ -458,7 +459,7 @@ export async function updateSpeciality(
   const galleryJson = JSON.stringify(data.gallery.slice(0, 15))
   if (typeof data.image_url === 'string' && data.image_url.length > 0) {
     await db.query(
-      'UPDATE specialities SET title = ?, title_ru = ?, description = ?, description_ru = ?, body = ?, body_ru = ?, gallery = ?, image_url = ? WHERE id = ?',
+      'UPDATE specialities SET title = ?, title_ru = ?, description = ?, description_ru = ?, body = ?, body_ru = ?, gallery = ?, image_url = ?, sort_order = ? WHERE id = ?',
       [
         data.title,
         data.title_ru,
@@ -468,12 +469,13 @@ export async function updateSpeciality(
         data.body_ru,
         galleryJson,
         data.image_url,
+        data.sort_order,
         id,
       ],
     )
   } else {
     await db.query(
-      'UPDATE specialities SET title = ?, title_ru = ?, description = ?, description_ru = ?, body = ?, body_ru = ?, gallery = ? WHERE id = ?',
+      'UPDATE specialities SET title = ?, title_ru = ?, description = ?, description_ru = ?, body = ?, body_ru = ?, gallery = ?, sort_order = ? WHERE id = ?',
       [
         data.title,
         data.title_ru,
@@ -482,6 +484,7 @@ export async function updateSpeciality(
         data.body,
         data.body_ru,
         galleryJson,
+        data.sort_order,
         id,
       ],
     )
@@ -497,6 +500,7 @@ export async function createSpeciality(data: {
   body_ru: string
   image_url: string
   gallery: string[]
+  sort_order: number
 }): Promise<number> {
   const ready = await ensureSchema()
   if (!ready) throw new Error('Database not configured')
@@ -515,7 +519,7 @@ export async function createSpeciality(data: {
       data.body_ru,
       cover,
       galleryJson,
-      99,
+      data.sort_order,
     ],
   )
   return res.insertId
