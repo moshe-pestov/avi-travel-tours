@@ -214,13 +214,14 @@ async function collectGallery(formData: FormData): Promise<string[]> {
 
 function parsePostFields(formData: FormData) {
   const category = String(formData.get('category') || 'טיולים').trim() || 'טיולים'
+  const position = Number(formData.get('position') ?? 0)
   const title = String(formData.get('title') || '').trim()
   const title_ru = String(formData.get('title_ru') || '').trim()
   const excerpt = String(formData.get('excerpt') || '').trim()
   const excerpt_ru = String(formData.get('excerpt_ru') || '').trim()
   const body = String(formData.get('body') || '').trim()
   const body_ru = String(formData.get('body_ru') || '').trim()
-  return { category, title, title_ru, excerpt, excerpt_ru, body, body_ru }
+  return { category, position, title, title_ru, excerpt, excerpt_ru, body, body_ru }
 }
 
 export async function savePostAction(_prev: SaveState, formData: FormData): Promise<SaveState> {
@@ -230,6 +231,9 @@ export async function savePostAction(_prev: SaveState, formData: FormData): Prom
 
   const id = Number(formData.get('id'))
   const fields = parsePostFields(formData)
+  if (!Number.isInteger(fields.position) || fields.position < 0 || fields.position > 999999) {
+    return { status: 'error', message: 'יש להזין מיקום שלם בין 0 ל-999999.' }
+  }
   if (!fields.title) return { status: 'error', message: 'יש להזין כותרת.' }
 
   try {
@@ -250,6 +254,9 @@ export async function createPostAction(_prev: SaveState, formData: FormData): Pr
   if (guard) return { status: 'error', message: guard }
 
   const fields = parsePostFields(formData)
+  if (!Number.isInteger(fields.position) || fields.position < 0 || fields.position > 999999) {
+    return { status: 'error', message: 'יש להזין מיקום שלם בין 0 ל-999999.' }
+  }
   if (!fields.title) return { status: 'error', message: 'יש להזין כותרת.' }
 
   try {
