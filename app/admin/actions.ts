@@ -76,13 +76,17 @@ export async function saveSpecialityAction(_prev: SaveState, formData: FormData)
   const description_ru = String(formData.get('description_ru') || '').trim()
   const body = String(formData.get('body') || '').trim()
   const body_ru = String(formData.get('body_ru') || '').trim()
+  const positionValue = Number(formData.get('position') ?? 0)
+  const sort_order = Number.isFinite(positionValue)
+    ? Math.max(0, Math.min(999999, Math.trunc(positionValue)))
+    : 0
 
   if (!title) return { status: 'error', message: 'יש להזין כותרת.' }
 
   try {
     const image_url = await fileToDataUrl(formData.get('image') as File | null)
     const gallery = await collectGallery(formData)
-    await updateSpeciality(id, { title, title_ru, description, description_ru, body, body_ru, image_url, gallery })
+    await updateSpeciality(id, { title, title_ru, description, description_ru, body, body_ru, image_url, gallery, sort_order })
     revalidatePath('/[lang]', 'layout')
     revalidatePath('/admin')
     return { status: 'success', message: 'נשמר בהצלחה.' }
@@ -102,12 +106,16 @@ export async function createSpecialityAction(_prev: SaveState, formData: FormDat
   const description_ru = String(formData.get('description_ru') || '').trim()
   const body = String(formData.get('body') || '').trim()
   const body_ru = String(formData.get('body_ru') || '').trim()
+  const positionValue = Number(formData.get('position') ?? 99)
+  const sort_order = Number.isFinite(positionValue)
+    ? Math.max(0, Math.min(999999, Math.trunc(positionValue)))
+    : 99
   if (!title) return { status: 'error', message: 'יש להזין כותרת.' }
 
   try {
     const image_url = (await fileToDataUrl(formData.get('image') as File | null)) || '/placeholder.svg'
     const gallery = await collectGallery(formData)
-    await createSpeciality({ title, title_ru, description, description_ru, body, body_ru, image_url, gallery })
+    await createSpeciality({ title, title_ru, description, description_ru, body, body_ru, image_url, gallery, sort_order })
     revalidatePath('/[lang]', 'layout')
     revalidatePath('/admin')
     return { status: 'success', message: 'נוסף בהצלחה.' }
@@ -214,13 +222,14 @@ async function collectGallery(formData: FormData): Promise<string[]> {
 
 function parsePostFields(formData: FormData) {
   const category = String(formData.get('category') || 'טיולים').trim() || 'טיולים'
+  const position = Number(formData.get('position') ?? 0)
   const title = String(formData.get('title') || '').trim()
   const title_ru = String(formData.get('title_ru') || '').trim()
   const excerpt = String(formData.get('excerpt') || '').trim()
   const excerpt_ru = String(formData.get('excerpt_ru') || '').trim()
   const body = String(formData.get('body') || '').trim()
   const body_ru = String(formData.get('body_ru') || '').trim()
-  return { category, title, title_ru, excerpt, excerpt_ru, body, body_ru }
+  return { category, position, title, title_ru, excerpt, excerpt_ru, body, body_ru }
 }
 
 export async function savePostAction(_prev: SaveState, formData: FormData): Promise<SaveState> {
@@ -230,6 +239,9 @@ export async function savePostAction(_prev: SaveState, formData: FormData): Prom
 
   const id = Number(formData.get('id'))
   const fields = parsePostFields(formData)
+  if (!Number.isInteger(fields.position) || fields.position < 0 || fields.position > 999999) {
+    return { status: 'error', message: 'יש להזין מיקום שלם בין 0 ל-999999.' }
+  }
   if (!fields.title) return { status: 'error', message: 'יש להזין כותרת.' }
 
   try {
@@ -250,6 +262,9 @@ export async function createPostAction(_prev: SaveState, formData: FormData): Pr
   if (guard) return { status: 'error', message: guard }
 
   const fields = parsePostFields(formData)
+  if (!Number.isInteger(fields.position) || fields.position < 0 || fields.position > 999999) {
+    return { status: 'error', message: 'יש להזין מיקום שלם בין 0 ל-999999.' }
+  }
   if (!fields.title) return { status: 'error', message: 'יש להזין כותרת.' }
 
   try {

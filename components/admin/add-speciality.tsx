@@ -67,6 +67,22 @@ export function AddSpeciality() {
       </div>
 
       <div className="flex flex-col gap-3">
+        <div className="flex max-w-56 flex-col gap-1.5">
+          <label htmlFor="new-speciality-position" className="text-sm font-medium text-foreground">
+            מיקום באתר
+          </label>
+          <input
+            id="new-speciality-position"
+            name="position"
+            type="number"
+            min="0"
+            max="999999"
+            step="1"
+            defaultValue="99"
+            className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/40"
+          />
+          <p className="text-xs leading-relaxed text-muted-foreground">מספר נמוך מופיע קודם.</p>
+        </div>
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-foreground">כותרת</label>
           <input

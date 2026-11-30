@@ -13,6 +13,7 @@ export type Post = {
   body_ru: string
   gallery: string[] // up to 15 image URLs / data URLs
   created_at: string // ISO date
+  position?: number
 }
 
 export type Speciality = {

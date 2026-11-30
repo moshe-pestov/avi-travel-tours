@@ -64,8 +64,9 @@ export function PostEditor({ post, lockCategory = false }: { post: Post; lockCat
               <input type="hidden" name="category" value={post.category} />
             ) : (
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-foreground">קטגוריה</label>
+                <label htmlFor={`category-${post.id}`} className="text-sm font-medium text-foreground">קטגוריה</label>
                 <input
+                  id={`category-${post.id}`}
                   name="category"
                   type="text"
                   list="post-categories"
@@ -74,6 +75,25 @@ export function PostEditor({ post, lockCategory = false }: { post: Post; lockCat
                 />
               </div>
             )}
+
+            <div className="flex max-w-56 flex-col gap-1.5">
+              <label htmlFor={`position-${post.id}`} className="text-sm font-medium text-foreground">
+                מיקום באתר
+              </label>
+              <input
+                id={`position-${post.id}`}
+                name="position"
+                type="number"
+                min="0"
+                max="999999"
+                step="1"
+                defaultValue={post.position ?? 0}
+                className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/40"
+              />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                מספר נמוך מופיע קודם. 0 משאיר את מיקום הפוסט לפי תאריך.
+              </p>
+            </div>
 
             <LangTabs>
               {(locale) => {

@@ -62,6 +62,7 @@ async function ensureSchema(): Promise<boolean> {
         CREATE TABLE IF NOT EXISTS posts (
           id INT AUTO_INCREMENT PRIMARY KEY,
           category VARCHAR(80) NOT NULL DEFAULT 'טיולים',
+          position INT NOT NULL DEFAULT 0,
           title VARCHAR(255) NOT NULL,
           title_ru VARCHAR(255),
           image_url LONGTEXT,
@@ -74,6 +75,13 @@ async function ensureSchema(): Promise<boolean> {
           published TINYINT(1) NOT NULL DEFAULT 1
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `)
+
+      // Defensive migration: add `position` to posts tables created before this column existed.
+      try {
+        await db.query('ALTER TABLE posts ADD COLUMN position INT NOT NULL DEFAULT 0 AFTER category')
+      } catch {
+        // Column already exists — ignore.
+      }
 
       // Defensive migration: add `gallery` to posts tables created before this column existed.
       try {
@@ -267,6 +275,7 @@ function mapPost(r: RowDataPacket): Post {
     ...(r as Post),
     gallery: parseGallery(r.gallery),
     created_at: toDateString(r.created_at),
+    position: Number(r.position) || 0,
   }
 }
 
@@ -279,16 +288,25 @@ function mapSpeciality(r: RowDataPacket): Speciality {
 
 /* ---------------------------- Posts ---------------------------- */
 
+function comparePostPosition(a: Post, b: Post): number {
+  const positionA = a.position ?? 0
+  const positionB = b.position ?? 0
+  if (positionA === 0 && positionB !== 0) return 1
+  if (positionB === 0 && positionA !== 0) return -1
+  return positionA - positionB || b.created_at.localeCompare(a.created_at) || b.id - a.id
+}
+
 export async function getPosts(category?: string): Promise<Post[]> {
   const ready = await ensureSchema()
   if (!ready) {
     const list = category ? mockPosts.filter((p) => p.category === category) : mockPosts
-    return [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))
+    return [...list].sort(comparePostPosition)
   }
   const db = getPool()
+  const orderBy = 'ORDER BY CASE WHEN position = 0 THEN 1 ELSE 0 END ASC, position ASC, created_at DESC, id DESC'
   const sql = category
-    ? 'SELECT * FROM posts WHERE published = 1 AND category = ? ORDER BY created_at DESC, id DESC'
-    : 'SELECT * FROM posts WHERE published = 1 ORDER BY created_at DESC, id DESC'
+    ? `SELECT * FROM posts WHERE published = 1 AND category = ? ${orderBy}`
+    : `SELECT * FROM posts WHERE published = 1 ${orderBy}`
   const [rows] = await db.query<RowDataPacket[]>(sql, category ? [category] : [])
   return rows.map(mapPost)
 }
@@ -310,14 +328,17 @@ export async function getCategories(): Promise<string[]> {
 /** Get every post regardless of published flag (used by the backoffice). */
 export async function getAllPosts(): Promise<Post[]> {
   const ready = await ensureSchema()
-  if (!ready) return [...mockPosts].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  if (!ready) return [...mockPosts].sort(comparePostPosition)
   const db = getPool()
-  const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM posts ORDER BY created_at DESC, id DESC')
+  const [rows] = await db.query<RowDataPacket[]>(
+    'SELECT * FROM posts ORDER BY CASE WHEN position = 0 THEN 1 ELSE 0 END ASC, position ASC, created_at DESC, id DESC',
+  )
   return rows.map(mapPost)
 }
 
 type PostInput = {
   category: string
+  position: number
   title: string
   title_ru: string
   excerpt: string
@@ -335,9 +356,10 @@ export async function updatePost(id: number, data: PostInput): Promise<void> {
   const galleryJson = JSON.stringify(data.gallery.slice(0, 15))
   if (typeof data.image_url === 'string' && data.image_url.length > 0) {
     await db.query(
-      'UPDATE posts SET category = ?, title = ?, title_ru = ?, excerpt = ?, excerpt_ru = ?, body = ?, body_ru = ?, gallery = ?, image_url = ? WHERE id = ?',
+      'UPDATE posts SET category = ?, position = ?, title = ?, title_ru = ?, excerpt = ?, excerpt_ru = ?, body = ?, body_ru = ?, gallery = ?, image_url = ? WHERE id = ?',
       [
         data.category,
+        data.position,
         data.title,
         data.title_ru,
         data.excerpt,
@@ -351,9 +373,10 @@ export async function updatePost(id: number, data: PostInput): Promise<void> {
     )
   } else {
     await db.query(
-      'UPDATE posts SET category = ?, title = ?, title_ru = ?, excerpt = ?, excerpt_ru = ?, body = ?, body_ru = ?, gallery = ? WHERE id = ?',
+      'UPDATE posts SET category = ?, position = ?, title = ?, title_ru = ?, excerpt = ?, excerpt_ru = ?, body = ?, body_ru = ?, gallery = ? WHERE id = ?',
       [
         data.category,
+        data.position,
         data.title,
         data.title_ru,
         data.excerpt,
@@ -374,9 +397,10 @@ export async function createPost(data: PostInput): Promise<number> {
   const galleryJson = JSON.stringify(data.gallery.slice(0, 15))
   const cover = data.image_url && data.image_url.length > 0 ? data.image_url : (data.gallery[0] ?? '/placeholder.svg')
   const [res] = await db.query<ResultSetHeader>(
-    'INSERT INTO posts (category, title, title_ru, image_url, excerpt, excerpt_ru, body, body_ru, gallery) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO posts (category, position, title, title_ru, image_url, excerpt, excerpt_ru, body, body_ru, gallery) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       data.category,
+      data.position,
       data.title,
       data.title_ru,
       cover,
@@ -426,6 +450,7 @@ export async function updateSpeciality(
     body_ru: string
     image_url?: string
     gallery: string[]
+    sort_order: number
   },
 ): Promise<void> {
   const ready = await ensureSchema()
@@ -434,7 +459,7 @@ export async function updateSpeciality(
   const galleryJson = JSON.stringify(data.gallery.slice(0, 15))
   if (typeof data.image_url === 'string' && data.image_url.length > 0) {
     await db.query(
-      'UPDATE specialities SET title = ?, title_ru = ?, description = ?, description_ru = ?, body = ?, body_ru = ?, gallery = ?, image_url = ? WHERE id = ?',
+      'UPDATE specialities SET title = ?, title_ru = ?, description = ?, description_ru = ?, body = ?, body_ru = ?, gallery = ?, image_url = ?, sort_order = ? WHERE id = ?',
       [
         data.title,
         data.title_ru,
@@ -444,12 +469,13 @@ export async function updateSpeciality(
         data.body_ru,
         galleryJson,
         data.image_url,
+        data.sort_order,
         id,
       ],
     )
   } else {
     await db.query(
-      'UPDATE specialities SET title = ?, title_ru = ?, description = ?, description_ru = ?, body = ?, body_ru = ?, gallery = ? WHERE id = ?',
+      'UPDATE specialities SET title = ?, title_ru = ?, description = ?, description_ru = ?, body = ?, body_ru = ?, gallery = ?, sort_order = ? WHERE id = ?',
       [
         data.title,
         data.title_ru,
@@ -458,6 +484,7 @@ export async function updateSpeciality(
         data.body,
         data.body_ru,
         galleryJson,
+        data.sort_order,
         id,
       ],
     )
@@ -473,6 +500,7 @@ export async function createSpeciality(data: {
   body_ru: string
   image_url: string
   gallery: string[]
+  sort_order: number
 }): Promise<number> {
   const ready = await ensureSchema()
   if (!ready) throw new Error('Database not configured')
@@ -491,7 +519,7 @@ export async function createSpeciality(data: {
       data.body_ru,
       cover,
       galleryJson,
-      99,
+      data.sort_order,
     ],
   )
   return res.insertId
